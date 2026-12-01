@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>好咖啡・打咖啡杯抽優惠</title>
+<style>
+:root{--bg:#fbf3e6;--fg:#2d1f14;--card:#fff;--hole:#4a2e1b;--grass:#c98b4f;--accent:#b5461f;--muted:#7d6a58;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1611;--fg:#f5eadb;--card:#2b2119;--hole:#2a1a0e;--grass:#7a4f2a;--accent:#ff8a5c;--muted:#b09a84;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1d1611;--fg:#f5eadb;--card:#2b2119;--hole:#2a1a0e;--grass:#7a4f2a;--accent:#ff8a5c;--muted:#b09a84;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:flex;justify-content:center;min-height:100vh}
+main{width:100%;max-width:420px;padding:20px 16px;text-align:center;user-select:none}
+.brand{font-size:13px;letter-spacing:.2em;color:var(--accent);font-weight:700}
+h1{margin:4px 0 6px;font-size:26px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.stats{display:flex;gap:8px;margin-bottom:14px}
+.stat{flex:1;background:var(--card);border-radius:12px;padding:8px 4px}
+.stat b{display:block;font-size:24px;color:var(--accent)}
+.stat span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:var(--grass);padding:14px;border-radius:18px}
+.hole{aspect-ratio:1;background:var(--hole);border-radius:50%;position:relative;overflow:hidden;cursor:pointer;box-shadow:inset 0 -8px 0 rgba(0,0,0,.25)}
+.mole{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(40px,14vw,64px);transform:translateY(105%);transition:transform .12s ease-out}
+.hole.up .mole{transform:translateY(8%)}
+.hole.hit .mole{filter:grayscale(1)}
+button{font:inherit;font-weight:600;border:0;border-radius:999px;cursor:pointer}
+.primary{margin-top:16px;font-size:18px;padding:12px 32px;background:var(--accent);color:#fff}
+.ghost{font-size:14px;padding:8px 16px;background:var(--card);color:var(--fg);border:1px solid var(--muted)}
+#msg{min-height:22px;margin-top:12px;color:var(--muted);font-size:14px}
+#reward{display:none;margin-top:14px;background:var(--card);border:2px dashed var(--accent);border-radius:16px;padding:16px}
+#reward h2{margin:0 0 4px;font-size:20px}
+#code{font-size:26px;font-weight:800;letter-spacing:.12em;color:var(--accent);margin:8px 0}
+.row{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.fine{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<div class="brand" id="brand"></div>
+<h1 id="title"></h1>
+<div class="sub" id="sub"></div>
+<div class="stats">
+<div class="stat"><b id="score">0</b><span>分數</span></div>
+<div class="stat"><b id="time">30</b><span>剩餘秒數</span></div>
+<div class="stat"><b id="best">0</b><span>最高分</span></div>
+</div>
+<div class="grid" id="grid"></div>
+<div id="msg"></div>
+<div id="reward">
+<h2 id="rtitle"></h2>
+<div id="rdesc"></div>
+<div id="code"></div>
+<div class="row"><button class="ghost" id="copy">複製優惠碼</button><button class="ghost" id="share">分享給朋友</button></div>
+<div class="fine" id="fine"></div>
+</div>
+<button class="primary" id="start">開始遊戲</button>
+</main>
+<script>
+/* ===== 品牌設定：改這一區就能換成你的品牌 ===== */
+var CONFIG={
+brand:'GOOD COFFEE 好咖啡',
+title:'打咖啡杯，抽專屬優惠',
+sub:'30 秒內打中越多杯咖啡，折扣越大！',
+mascot:'☕',
+bonus:'🎁',            // 彩蛋圖示，一次 +3 分
+codePrefix:'GOOD',
+shareText:'我在好咖啡的小遊戲拿到了優惠，你也來玩！',
+tiers:[                // 由高到低
+{min:25,title:'🏆 大獎：全品項 7 折',desc:'你是咖啡打擊王！'},
+{min:15,title:'🥈 全品項 85 折',desc:'手速很快喔！'},
+{min:8, title:'🥉 第二杯半價',desc:'不錯，再接再厲！'},
+{min:0, title:'☕ 安慰獎：加購小點心 9 折',desc:'謝謝參加，明天再來挑戰！'}
+],
+fine:'優惠碼限單次使用，活動內容以門市公告為準。'
+};
+/* ================================================ */
+var $=function(id){return document.getElementById(id)};
+$('brand').textContent=CONFIG.brand;$('title').textContent=CONFIG.title;$('sub').textContent=CONFIG.sub;
+$('msg').textContent='按下開始，點擊冒出來的 '+CONFIG.mascot+'！';$('fine').textContent=CONFIG.fine;
+var grid=$('grid'),holes=[],score=0,time=30,running=false,active=-1,isBonus=false,tick=null,spawn=null,hide=null,best=0,curCode='';
+try{best=parseInt(localStorage.getItem('brand-best')||'0',10)||0}catch(e){}
+$('best').textContent=best;
+for(var i=0;i<9;i++){(function(i){
+var h=document.createElement('div');h.className='hole';
+var m=document.createElement('div');m.className='mole';h.appendChild(m);
+h.addEventListener('pointerdown',function(){whack(i)});
+grid.appendChild(h);holes.push(h);})(i)}
+function clearMole(){if(active>=0){holes[active].classList.remove('up','hit');active=-1}}
+function show(){
+clearMole();
+var n;do{n=Math.floor(Math.random()*9)}while(n===active);
+active=n;isBonus=Math.random()<0.15;
+holes[n].firstChild.textContent=isBonus?CONFIG.bonus:CONFIG.mascot;
+holes[n].classList.add('up');
+var stay=Math.max(350,800-(30-time)*15);
+clearTimeout(hide);hide=setTimeout(clearMole,stay);
+spawn=setTimeout(function(){if(running)show()},stay+Math.random()*250+100);
+}
+function whack(i){
+if(!running||i!==active)return;
+score+=isBonus?3:1;$('score').textContent=score;
+holes[i].classList.add('hit');
+clearTimeout(hide);hide=setTimeout(clearMole,120);
+}
+function makeCode(){
+var s='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r='';
+for(var i=0;i<4;i++)r+=s.charAt(Math.floor(Math.random()*s.length));
+return CONFIG.codePrefix+'-'+r;
+}
+function end(){
+running=false;clearTimeout(spawn);clearTimeout(hide);clearInterval(tick);clearMole();
+var tier=CONFIG.tiers[CONFIG.tiers.length-1];
+for(var i=0;i<CONFIG.tiers.length;i++){if(score>=CONFIG.tiers[i].min){tier=CONFIG.tiers[i];break}}
+if(score>best){best=score;$('best').textContent=best;try{localStorage.setItem('brand-best',String(best))}catch(e){}}
+curCode=makeCode();
+$('msg').textContent='時間到！你得到 '+score+' 分。';
+$('rtitle').textContent=tier.title;$('rdesc').textContent=tier.desc;$('code').textContent=curCode;
+$('reward').style.display='block';
+$('start').textContent='再玩一次';$('start').style.display='';
+}
+$('start').addEventListener('click',function(){
+score=0;time=30;running=true;
+$('score').textContent=0;$('time').textContent=30;
+$('msg').textContent='加油！'+CONFIG.bonus+' 一次 +3 分';
+$('reward').style.display='none';$('start').style.display='none';
+tick=setInterval(function(){time--;$('time').textContent=time;if(time<=0)end()},1000);
+show();
+});
+function copyText(t){
+try{if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(t)}}catch(e){}
+var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
+try{document.execCommand('copy')}catch(e){}
+document.body.removeChild(a);return Promise.resolve();
+}
+$('copy').addEventListener('click',function(){
+copyText(curCode).then(function(){$('copy').textContent='已複製 ✓';setTimeout(function(){$('copy').textContent='複製優惠碼'},1500)});
+});
+$('share').addEventListener('click',function(){
+var t=CONFIG.shareText;
+try{if(navigator.share){navigator.share({text:t}).catch(function(){});return}}catch(e){}
+copyText(t).then(function(){$('share').textContent='已複製文案 ✓';setTimeout(function(){$('share').textContent='分享給朋友'},1500)});
+});
+</script>
+</body>
+</html>
